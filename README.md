@@ -48,6 +48,10 @@ Google Apps Script エディタの「プロジェクトの設定」から、以�
 | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/) で取得した API キー |
 | `CHATWORK_API_TOKEN` | Chatwork の API 設定から発行したトークン |
 | `CHATWORK_ROOM_ID` | 通知先の Chatwork ルーム ID |
+| `GEMINI_BASE_URL`（任意） | Gemini の呼び先。空なら Google に直接。社内の Gemini の窓口を通すときだけ窓口の URL（社内の hs-platform の docs/GEMINI.md） |
+| `HSP_GEMINI_KEY`（任意） | 窓口を通すときの鍵（`hsp_…`）。`GEMINI_BASE_URL` を入れたときだけ使う。Google のキーは窓口に送らない |
+
+Gemini の API キーは URL に載せず `x-goog-api-key` ヘッダーで渡す（URL が例外文・ログに出てもキーが漏れない）。
 
 ### 2. 対象フォルダの設定
 

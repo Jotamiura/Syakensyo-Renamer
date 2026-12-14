@@ -15,6 +15,7 @@ const pro_TARGET_FOLDER_ID = "1vP-Y3TsLFDKbY4K79cks6mJVivnSdR7l";
 // ▲▲▲ 設定項目 ▲▲▲
 
 // Gemini APIのエンドポイントURL
+// この行は gemini-version-manager がモデル名を書き換える行なので形を変えずに残す。呼び出しではモデル名だけ取り出して使う（ファイル末尾の geminiFetch_）
 const pro_GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=";
 
 
@@ -229,7 +230,8 @@ function pro_getSuggestedNameFromGemini(file) {
       return "エラー: APIキー未設定";
     }
 
-    const response = UrlFetchApp.fetch(`${pro_GEMINI_API_URL}${apiKey}`, options);
+    // キーは URL に載せずヘッダーで渡す（URL が例外文・ログに出てもキーが漏れない。hs-platform #2）
+    const response = geminiFetch_(geminiModelFromUrl_(pro_GEMINI_API_URL), apiKey, options);
     const result = JSON.parse(response.getContentText());
 
     if (result.candidates && result.candidates[0].content.parts[0].text) {
@@ -262,4 +264,36 @@ function pro_createTimeDrivenTrigger() {
     .create();
 
   console.log("10分ごとの自動実行トリガーを設定しました。");
+}
+
+// ==== Gemini 呼び出し（キーはヘッダー渡し・呼び先は GEMINI_BASE_URL で切替。hs-platform #2 段階2b） ====
+// 信和商事様自賠責処理・Syakensyo-Renamer-with-check と同じ決まり:
+// - キーは URL の ?key= に載せず、x-goog-api-key ヘッダーで渡す
+// - 呼び先はスクリプトプロパティ GEMINI_BASE_URL。空なら Google に直接（キーは今の GEMINI_API_KEY）
+// - 社内の Gemini の窓口（hsp-gemini）を通すときは GEMINI_BASE_URL に窓口の URL（社内の hs-platform docs/GEMINI.md）を入れ、
+//   キーはスクリプトプロパティ HSP_GEMINI_KEY（三浦さんが発行した hsp_… の鍵）。Google のキーは窓口に送らない
+//   戻すときは GEMINI_BASE_URL を消すだけ
+var GEMINI_GOOGLE_BASE = 'https://generativelanguage.googleapis.com';
+function geminiModelFromUrl_(url) {
+  return String(url).replace(/^.*\/models\//, '').replace(/:generateContent.*$/, '');
+}
+function geminiBaseUrl_() {
+  var base = PropertiesService.getScriptProperties().getProperty('GEMINI_BASE_URL');
+  return String(base || GEMINI_GOOGLE_BASE).replace(/\/+$/, '');
+}
+function geminiFetch_(model, googleApiKey, options) {
+  var base = geminiBaseUrl_();
+  var key = googleApiKey;
+  if (base !== GEMINI_GOOGLE_BASE) {
+    key = PropertiesService.getScriptProperties().getProperty('HSP_GEMINI_KEY') || '';
+  }
+  var opts = {};
+  var src = options || {};
+  for (var k in src) { if (Object.prototype.hasOwnProperty.call(src, k)) opts[k] = src[k]; }
+  var headers = {};
+  var srcHeaders = src.headers || {};
+  for (var h in srcHeaders) { if (Object.prototype.hasOwnProperty.call(srcHeaders, h)) headers[h] = srcHeaders[h]; }
+  if (key) headers['x-goog-api-key'] = key;
+  opts.headers = headers;
+  return UrlFetchApp.fetch(base + '/v1beta/models/' + model + ':generateContent', opts);
 }
